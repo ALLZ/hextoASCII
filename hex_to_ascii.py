@@ -5,30 +5,22 @@ import sublime_plugin
 class HexToAsciiCommand(sublime_plugin.TextCommand):
 
     def run(self, edit):
-        hexdig = '0123456789abcdefABCDEF '
-        v = self.view
-        reglist = list(v.sel())
-        for j in range(0, len(reglist)):
-            hx = v.substr(v.sel()[j])
-            hx = hx.strip('{} .,')
-            if ',' in hx:
-                hx = hx.replace(', ', ' ')
-                hx = hx.replace(',', ' ')
-            if '0x' in hx:
-                hx = hx.replace('0x', '')
-            astr = ''
-            if ' ' in hx:
-                t = 1
-            else:
-                t = 2
-            if (len(hx) % 2 != 0) and (t == 2):
-                sublime.status_message("Perhaps we lost key \"%s\" in the end of line?" % hx[len(hx) - 1])
-            for i in range(0, len(hx)-1, t):
-                if not(hx[i] in hexdig) or not(hx[i+1] in hexdig):
-                    sublime.error_message("\"%s\" isn't a part of hexadecimal number!" % hx[i:i+2])
+        hexdig = '0123456789abcdefABCDEF'
+        for region in reversed(list(self.view.sel())):
+            hx = self.view.substr(region).strip('{} .,')
+            groups = hx.replace(',', ' ').split()
+            chars = []
+            for group in groups:
+                if group.lower().startswith('0x'):
+                    group = group[2:]
+                if not group or any(c not in hexdig for c in group):
+                    sublime.error_message('Invalid hexadecimal number: "%s"' % group)
                     break
-                if (hx[i] == ' ') or (hx[i+1] == ' '):
-                    continue
-                st = hx[i]+hx[i+1]
-                astr = astr + chr(int(st, 16))
-                v.replace(edit, v.sel()[j], astr)
+                if len(group) % 2:
+                    sublime.status_message('Incomplete hexadecimal byte at the end of "%s"' % group)
+                    break
+                for i in range(0, len(group), 2):
+                    chars.append(chr(int(group[i:i + 2], 16)))
+            else:
+                if chars:
+                    self.view.replace(edit, region, ''.join(chars))
